@@ -22,7 +22,11 @@
     
     
     </style>
+    <link rel="stylesheet" href="{% static 'tracker/css/layoffs.css' %}">
+    <link rel="stylesheet" href="{% static 'tracker/css/patrol-units.css' %}">
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="{% static 'tracker/js/layoffs.js' %}" defer></script>
+    <script src="{% static 'tracker/js/patrol-units.js' %}" defer></script>
 </head>
 <body>
 
@@ -51,33 +55,7 @@
    <div class="map-frame" style="position: relative;">
         <div id="map" style="width: 100%; height: 100%;"></div>
         
-        <!-- Map Overlay Controls -->
-        <div class="map-overlay-controls">
-            <!-- Search Bar -->
-            <div class="search-container">
-                <input type="text" id="lot-search-input" class="lot-search-input" placeholder="Find Lot...">
-                <button id="lot-search-btn" class="lot-search-btn" title="Search">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                </button>
-                <div id="lot-search-dropdown" class="search-dropdown"></div>
-            </div>
-
-            <!-- Camera Controls -->
-            <div class="camera-btn-group">
-                <button id="cam-zoom-in-btn" class="cam-btn" title="Zoom In">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                </button>
-                <button id="cam-zoom-out-btn" class="cam-btn" title="Zoom Out">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                </button>
-                <button id="cam-auto-btn" class="cam-btn" title="Auto Campus Focus">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 0 0-9 9 9 9 0 0 0 9 9 9 9 0 0 0 9-9 9 9 0 0 0-9-9z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-                </button>
-                <button id="cam-extended-btn" class="cam-btn" title="Whole Lot View (Extended)">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
-                </button>
-            </div>
-        </div>
+        {% include 'tracker/partials/map_controls.html' %}
     </div>
     
     <div class="status-panel" style="display: flex; flex-direction: column; height: 100%;">
@@ -86,9 +64,9 @@
         <div id="lot-grid" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; overflow-y: auto; flex-grow: 1; padding-right: 5px; align-content: start;"></div>
 
         <div class="layoff-panel" style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #dee2e6;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                <h3 class="panel-header" style="margin: 0;">Lay-offs</h3> <!-- Grey color stripped out! -->
-                <button id="openLayoffsBtn" type="button" style="background-color: #002e5d; color: #ffffff; border: none; border-radius: 4px; padding: 3px 8px; font-size: 0.75em; font-weight: 600; cursor: pointer; text-transform: uppercase; letter-spacing: 0.5px;">Update</button>
+            <div class="layoff-panel-heading">
+                <h3 class="panel-header">Lay-offs</h3>
+                <button id="openLayoffsBtn" type="button" hidden>Manage</button>
             </div>
             <div id="layoff-container" style="background: #f8f9fa; border: 1px dashed #ced4da; border-radius: 8px; padding: 10px; min-height: 45px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
                 <div class="empty-state-text">Awaiting lay-off data...</div>
@@ -105,54 +83,7 @@
     </div> 
 </div> 
 
-<!-- Modal 1: Lot Selector Popup -->
-<div id="layoffModal" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 9999; align-items: center; justify-content: center;">
-  <div id="layoffModalCard" style="background: #ffffff; width: 460px; max-width: 92vw; border-radius: 10px; box-shadow: 0 10px 25px rgba(0,0,0,0.25); overflow: hidden; display: flex; flex-direction: column;">
-    
-    <div style="padding: 12px 18px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
-      <h4 id="layoffModalHeader" style="margin: 0; font-size: 1.05rem; font-weight: 700; color: #1e293b;">All Lots</h4>
-      <span id="closeLayoffModal" style="cursor: pointer; font-size: 1.4rem; font-weight: bold; color: #94a3b8; line-height: 1;">&times;</span>
-    </div>
-
-    <div id="pillGrid" style="padding: 18px; display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 10px; max-height: 320px; overflow-y: auto;">
-      <!-- Lot pills render here -->
-    </div>
-
-    <div style="padding: 10px 18px; gap: 5px; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end;">
-        <button id="clearAllLayoffsBtn" type="button" style="background: transparent; color: #dc2626; border: 1px solid #f87171; padding: 5px 12px; border-radius: 5px; font-weight: 600; cursor: pointer; font-size: 0.8rem; transition: background 0.15s ease;">Clear All</button>
-        <button id="saveLayoffsDoneBtn" type="button" style="background: #002e5d; color: white; border: none; padding: 6px 20px; border-radius: 5px; font-weight: 600; cursor: pointer; font-size: 0.85rem;">Done</button>
-    </div>
-  </div>
-</div>
-
-<!-- Modal 2: Time Settings Popup -->
-<div id="timeModal" style="display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); z-index: 10000; align-items: center; justify-content: center;">
-  <div id="timeModalCard" style="background: #ffffff; width: 290px; border-radius: 8px; box-shadow: 0 8px 20px rgba(0,0,0,0.3); padding: 18px;">
-    <h4 style="margin: 0 0 12px 0; font-size: 1rem; font-weight: 700; color: #1e293b;">Time</h4>
-
-    <label style="display: flex; align-items: center; gap: 8px; font-size: 0.88rem; font-weight: 600; color: #334155; margin-bottom: 12px; cursor: pointer;">
-      <input type="checkbox" id="allDayCheckbox" checked style="cursor: pointer;">
-      All Day
-    </label>
-
-    <!-- Custom time dropdown container -->
-    <div id="customTimeInputs" style="display: none; flex-direction: column; gap: 8px; margin-bottom: 14px;">
-      <div>
-        <label style="font-size: 0.75rem; font-weight: 600; color: #64748b;">Start Time</label>
-        <select id="startTimeSelect" style="width: 100%; padding: 6px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 0.85rem; background: #fff;"></select>
-      </div>
-      <div>
-        <label style="font-size: 0.75rem; font-weight: 600; color: #64748b;">End Time</label>
-        <select id="endTimeSelect" style="width: 100%; padding: 6px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 0.85rem; background: #fff;"></select>
-      </div>
-    </div>
-
-    <div style="display: flex; justify-content: flex-end; gap: 8px;">
-      <button id="cancelTimeBtn" type="button" style="background: #f1f5f9; color: #475569; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 0.82rem;">Cancel</button>
-      <button id="confirmTimeBtn" type="button" style="background: #002e5d; color: white; border: none; padding: 6px 14px; border-radius: 4px; cursor: pointer; font-weight: 600; font-size: 0.82rem;">Confirm</button>
-    </div>
-  </div>
-</div>
+{% include 'tracker/partials/layoff_modal.html' %}
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
@@ -223,51 +154,7 @@ document.addEventListener('DOMContentLoaded', function() {
         maxZoom: 20
     }).addTo(map);
 
-    // --- 2. THE HEADS-UP DISPLAY (LEGEND) ---
-    const legend = L.control({position: 'topleft'});
-    legend.onAdd = function (map) {
-        const div = L.DomUtil.create('div', 'info legend');
-        div.id = 'vehicle-legend';
-        div.style.backgroundColor = '#ffffff';
-        div.style.padding = '15px';
-        div.style.borderRadius = '8px';
-        div.style.boxShadow = '0 4px 10px rgba(0,0,0,0.1)';
-        div.style.borderTop = '4px solid #002e5d';
-        div.style.minWidth = '220px';
-        div.style.fontFamily = "'Segoe UI', sans-serif";
-        div.innerHTML = '<h3 class="panel-header" style="margin-top:0; margin-bottom:10px;">Patrol Units</h3><div id="legend-content"><div class="empty-state-text" style="text-align: left;">Awaiting Data...</div></div>';        return div;
-    };
-    legend.addTo(map);
-
-    // --- 2.5 THE FOOD STOP TRACKER (BOTTOM LEFT) ---
-    const pitStopControl = L.control({position: 'bottomleft'});
-    pitStopControl.onAdd = function (map) {
-        const div = L.DomUtil.create('div', 'info legend');
-        div.style.backgroundColor = 'rgba(255, 255, 255, 0.9)'; 
-        div.style.padding = '10px 15px';
-        div.style.borderRadius = '8px';
-        div.style.boxShadow = '0 4px 10px rgba(0,0,0,0.1)';
-        div.style.borderTop = '4px solid #002e5d'; // UPDATED: Changed from #dc3545 to match the dark blue UI
-        div.style.fontFamily = "'Segoe UI', sans-serif";
-
-        // Flexbox row containing the three logos clustered together, and a single grand-total counter
-        div.innerHTML = `
-            <div class="panel-header" style="font-size: 0.85em; text-transform: uppercase; margin-bottom: 8px; letter-spacing: 0.5px;">Food Stops</div>
-            <div style="display: flex; gap: 12px; align-items: center;">
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    <img src="/static/Mc.png" style="height: 24px; width: auto; object-fit: contain;">
-                    <img src="/static/chicken.png" style="height: 24px; width: auto; object-fit: contain;">
-                    <img src="/static/chicken2.png" style="height: 24px; width: auto; object-fit: contain;">
-                </div>
-                <div style="border-left: 2px solid #dee2e6; padding-left: 12px;">
-                    <span id="tally-FoodStop" style="font-size: 1.3em; font-weight: bold; color: var(--dark-blue);">0</span>
-                </div>
-            </div>
-        `;
-        return div;
-    };
-    pitStopControl.addTo(map);
-
+    const renderPatrolUnits = window.createPatrolUnitsControl(map, focusVehicle);
 
     // --- 3. POLYGON STYLES & FETCH ---
     const drawnPolygons = {};
@@ -350,7 +237,10 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (lotName === "Lot B67" || restaurantLogos[lotName]) {
                     poly.isStaticIcon = true; 
                 } else {
-                    poly.bindTooltip(lotName, { permanent: false, direction: 'center' }); 
+                    poly.bindTooltip(lotName, { permanent: false, direction: 'center' });
+                    poly.on('click', () => {
+                        void layoffs.open(lotName, poly.getElement());
+                    });
                 }
                 
                 drawnPolygons[lotName] = poly;
@@ -367,8 +257,15 @@ document.addEventListener('DOMContentLoaded', function() {
     let lotState = {}; 
     let latestVehicleData = []; 
     let currentCameraState = 'core'; 
-    let authoritativeLotTimes = {}; 
-    let currentLayoffs = new Set(); // Global declaration, empty set initially
+    const refreshSeconds = 5;
+    let creditSnapshotAt = performance.now();
+    let currentLayoffs = new Set();
+    const layoffs = window.createLayoffController((activeLots) => {
+        currentLayoffs = activeLots;
+        updateLotStyles();
+        updateSidebar();
+        updateLiveTimers();
+    });
 
     // --- CAMERA LOCK STATES ---
     let cameraLockMode = 'auto'; // 'auto', 'manual', 'vehicle'
@@ -436,17 +333,9 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     function updateDashboard() {
-        // Read fresh localStorage every poll cycle and populate the global Set
-        currentLayoffs.clear();
-        try {
-            const initialSaved = JSON.parse(localStorage.getItem('savedLayoffs') || '{}');
-            Object.keys(initialSaved).forEach(k => {
-                currentLayoffs.add(`Lot ${k}`);
-                currentLayoffs.add(k);
-            });
-        } catch (e) {
-            console.error("Error reading savedLayoffs:", e);
-        }
+        void layoffs.refresh().catch(() => {
+            // The layoff controller shows its own error. Continue updating the map.
+        });
         Promise.all([
             fetch('/api/vehicles/').then(res => res.json()),
             fetch('/api/completed_patrols/').then(res => res.json()),
@@ -457,50 +346,8 @@ document.addEventListener('DOMContentLoaded', function() {
             let needsExtendedCamera = false;
             
             latestVehicleData = vehicleData;
-            lotState = completedData; /*commented for TESTING ONLY
-            // --- MOCK PROTOTYPE DATA ---
-            if (!completedData.current_shift) completedData.current_shift = {};
-            if (!completedData.previous_shifts) completedData.previous_shifts = {};
-            
-            const now = new Date();
-            const yesterday = new Date(now); yesterday.setDate(yesterday.getDate() - 1);
-
-            // Mock multiple entries today
-            completedData.current_shift['Lot 20'] = { 
-                status: 'completed', 
-                last_completed: now.toISOString(),
-                entries: [{in: '14:02:15', out: '14:15:30'}, {in: '15:20:00', out: '15:21:18'}] 
-            };
-            // Mock a quick drive-through today
-            completedData.current_shift['Lot 45'] = { 
-                status: 'completed', 
-                last_completed: now.toISOString(),
-                entries: [{in: '09:00:10', out: '09:00:45'}]
-            };
-            // Mock a previous shift from yesterday
-            completedData.previous_shifts['Lot 18'] = {
-                status: 'completed',
-                last_completed: yesterday.toISOString(),
-                entries: [{in: '22:15:00', out: '22:30:45'}, {in: '23:10:15', out: '23:12:00'}]
-            };
-
             lotState = completedData;
-            //TESTING ONLY*/
-
-            // NEW: Update the Food Stop tally directly from the backend
-            const foodTally = document.getElementById('tally-FoodStop');
-            if (foodTally) {
-                foodTally.innerText = completedData.food_stop_count || 0;
-            }
-
-            authoritativeLotTimes = {};
-
-            authoritativeLotTimes = {};
-            if (completedData.current_shift) {
-                Object.keys(completedData.current_shift).forEach(lot => {
-                    authoritativeLotTimes[lot] = completedData.current_shift[lot].total_seconds || 0;
-                });
-            }
+            creditSnapshotAt = performance.now();
 
             const rosterContainer = document.getElementById('roster-container');
             if (summaryData.length > 0) {
@@ -578,58 +425,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             });
 
-            // --- 3. Update Polygon Colors & Badges ---
-            for (const [lotName, polygonObj] of Object.entries(drawnPolygons)) {
-                if (polygonObj.isStaticIcon) continue; 
-
-                const fullLot = lotName.startsWith('Lot ') ? lotName : `Lot ${lotName}`;
-                
-                let shiftData = lotState.current_shift ? (lotState.current_shift[fullLot] || lotState.current_shift[lotName]) : null;
-                let isPastShift = false;
-                
-                if (!shiftData || shiftData.status === 'pending') {
-                    const pastData = lotState.previous_shifts ? (lotState.previous_shifts[fullLot] || lotState.previous_shifts[lotName]) : null;
-                    if (pastData && pastData.status === 'completed') {
-                        shiftData = pastData;
-                        isPastShift = true;
-                    }
-                }
-
-                if (currentLayoffs && currentLayoffs.has(lotName)) {
-                    polygonObj.setStyle(layoffLotStyle); 
-                } else if (currentlyOccupiedLots.has(lotName)) {
-                    polygonObj.setStyle(activeLotStyle);     
-                } else if (shiftData && shiftData.status === 'partial') {
-                    polygonObj.setStyle(partialLotStyle); 
-                } else if (shiftData && shiftData.daily_runs > 0) {
-                    
-                    // POLYGON BLUE TIERS
-                    const targets = { low: 1, medium: 2, high: 3 };
-                    const priority = shiftData.priority || 'low';
-                    const runs = shiftData.daily_runs;
-                    const target = targets[priority];
-                    
-                    let tier = 1;
-                    if (runs >= target) tier = 3;
-                    else if (target === 3 && runs === 2) tier = 2;
-                    
-                    let fill = "#adb5bd", border = "#6c757d", baseOpacity = 0.5;
-                    if (tier === 1) { fill = "#cfe2ff"; border = "#084298"; baseOpacity = 0.4; }
-                    else if (tier === 2) { fill = "#3d8bfd"; border = "#0d6efd"; baseOpacity = 0.5; }
-                    else if (tier === 3) { fill = "#002e5d"; border = "#001a35"; baseOpacity = 0.6; }
-
-                    polygonObj.setStyle({
-                        color: border,
-                        fillColor: fill,
-                        // Lower opacity slightly for past shifts to reduce visual weight
-                        fillOpacity: isPastShift ? (baseOpacity - 0.15) : baseOpacity,
-                        weight: 2,
-                        dashArray: isPastShift ? "6, 6" : null
-                    });
-                } else {
-                    polygonObj.setStyle(baseLotStyle);       
-                }
-            }
+            updateLotStyles();
 
             // --- CAMERA PANNING & LOCK LOGIC ---
             if (cameraLockMode === 'auto') {
@@ -656,98 +452,99 @@ document.addEventListener('DOMContentLoaded', function() {
         .catch(error => console.error("Error fetching map data:", error));
     }
 
-    setInterval(updateDashboard, 5000);
-    
-    // --- 4.1 THE 1-SECOND LIVE TICKER ---
-    function updateLiveTimers() {
-        const now = new Date();
-        let legendHtml = '';
+    function updateLotStyles() {
+        for (const [lotName, polygonObj] of Object.entries(drawnPolygons)) {
+            if (polygonObj.isStaticIcon) continue;
 
-        latestVehicleData.forEach(vehicle => {
-            const v_id = vehicle.vehicle_id;
-            const current_lot = vehicle.lot;
+            const fullLot = lotName.startsWith('Lot ') ? lotName : `Lot ${lotName}`;
 
-            // Route the vehicle ID to the correct image path
-            let iconUrl = '';
-            let customStyle = '';
-            if (v_id === 'SE4') {
-                iconUrl = '{% static "tracker/images/grey_tundra.png" %}';
-                customStyle = 'transform: scale(1.5); transform-origin: center;'; 
-            } 
-            else if (v_id === 'SE5') {
-                iconUrl = '{% static "tracker/images/tan_tacoma.png" %}';
-                customStyle = 'transform: scale(1.5); transform-origin: center;';
-            } 
-            else if (v_id === 'SE6') {
-                iconUrl = '{% static "tracker/images/rav4.png" %}';
-                customStyle = 'transform: scale(1.1); transform-origin: center;'; 
+            let shiftData = lotState.current_shift ? (lotState.current_shift[fullLot] || lotState.current_shift[lotName]) : null;
+            let isPastShift = false;
+
+            if (!shiftData || shiftData.status === 'pending') {
+                const pastData = lotState.previous_shifts ? (lotState.previous_shifts[fullLot] || lotState.previous_shifts[lotName]) : null;
+                if (pastData && pastData.status === 'completed') {
+                    shiftData = pastData;
+                    isPastShift = true;
+                }
             }
 
-            // Build a flexbox header containing the image, the ID, and the Tracker Button
-            const vehicleHeaderHtml = `
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
-                <div style="display: flex; align-items: center; gap: 10px;">
-                    <strong style="color:#002e5d; font-size: 1.1em; line-height: 1;">${v_id}</strong>
-                    ${iconUrl ? `<img src="${iconUrl}" style="height: 22px; width: 40px; object-fit: contain; ${customStyle}">` : ''}
-                </div>
-                <button onclick="focusVehicle('${v_id}')" title="Track ${v_id}" style="
-                    background: ${trackedVehicleId === v_id ? '#002e5d' : 'transparent'}; 
-                    color: ${trackedVehicleId === v_id ? '#ffffff' : '#002e5d'}; 
-                    border: 1px solid ${trackedVehicleId === v_id ? '#002e5d' : '#ced4da'}; 
-                    border-radius: 4px; padding: 3px 6px; cursor: pointer; display: flex; align-items: center; transition: 0.2s;">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="3"></circle></svg>
-                </button>
-            </div>
-            `;
+            if (currentLayoffs && currentLayoffs.has(lotName)) {
+                polygonObj.setStyle(layoffLotStyle);
+            } else if (currentlyOccupiedLots.has(lotName)) {
+                polygonObj.setStyle(activeLotStyle);
+            } else if (shiftData && shiftData.status === 'partial') {
+                polygonObj.setStyle(partialLotStyle);
+            } else if (shiftData && shiftData.daily_runs > 0) {
 
-            if (current_lot && vehicle.lot_entry_time) {
-                const entryTime = new Date(vehicle.lot_entry_time);
-                const diffSecsTotal = Math.floor((now - entryTime) / 1000);
-                const mins = Math.floor(diffSecsTotal / 60);
-                const secs = diffSecsTotal % 60;
-                const timeStr = String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+                // POLYGON BLUE TIERS
+                const targets = { low: 1, medium: 2, high: 3 };
+                const priority = shiftData.priority || 'low';
+                const runs = shiftData.daily_runs;
+                const target = targets[priority];
 
-                if (diffSecsTotal < VERIFICATION_TIME) {
-                    legendHtml += `
-                        <div style="margin-bottom: 12px; border-bottom: 1px solid #eee; padding-bottom: 8px;">
-                            ${vehicleHeaderHtml}
-                            <span style="color:#f0ad4e; font-weight:bold; font-size: 1.1em;">Verifying: ${current_lot} (${timeStr})</span>
-                        </div>`;
-                } else {
-                    legendHtml += `
-                        <div style="margin-bottom: 12px; border-bottom: 1px solid #eee; padding-bottom: 8px;">
-                            ${vehicleHeaderHtml}
-                            <span style="color:#d9534f; font-weight:bold; font-size: 1.1em;">Active: ${current_lot} (${timeStr})</span>
-                        </div>`;
-                }
+                let tier = 1;
+                if (runs >= target) tier = 3;
+                else if (target === 3 && runs === 2) tier = 2;
+
+                let fill = "#adb5bd", border = "#6c757d", baseOpacity = 0.5;
+                if (tier === 1) { fill = "#cfe2ff"; border = "#084298"; baseOpacity = 0.4; }
+                else if (tier === 2) { fill = "#3d8bfd"; border = "#0d6efd"; baseOpacity = 0.5; }
+                else if (tier === 3) { fill = "#002e5d"; border = "#001a35"; baseOpacity = 0.6; }
+
+                polygonObj.setStyle({
+                    color: border,
+                    fillColor: fill,
+                    // Lower opacity slightly for past shifts to reduce visual weight
+                    fillOpacity: isPastShift ? (baseOpacity - 0.15) : baseOpacity,
+                    weight: 2,
+                    dashArray: isPastShift ? "6, 6" : null
+                });
             } else {
-                legendHtml += `
-                    <div style="margin-bottom: 12px; border-bottom: 1px solid #eee; padding-bottom: 8px;">
-                        ${vehicleHeaderHtml}
-                        <span style="color:#6c757d;"><em>In Transit</em></span>
-                    </div>`;
+                polygonObj.setStyle(baseLotStyle);
             }
+        }
+    }
+
+    setInterval(updateDashboard, refreshSeconds * 1000);
+
+    // --- 4.1 THE 1-SECOND LIVE TICKER ---
+    function liveCreditSeconds(seconds, advanceLimit) {
+        const age = (performance.now() - creditSnapshotAt) / 1000;
+        const extra = Math.min(age, refreshSeconds, advanceLimit ?? refreshSeconds);
+        return Math.floor((seconds ?? 0) + extra);
+    }
+
+    function formatDuration(seconds) {
+        const mins = Math.floor(seconds / 60);
+        const secs = seconds % 60;
+        return String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+    }
+
+    function updateLiveTimers() {
+        const units = latestVehicleData.map((vehicle) => {
+            const id = vehicle.vehicle_id;
+            if (!vehicle.lot || !vehicle.lot_entry_time) {
+                return { id, state: 'transit', label: 'In Transit', time: '' };
+            }
+
+            const paused = currentLayoffs.has(vehicle.lot) || vehicle.credit_advances_for === 0;
+            const seconds = liveCreditSeconds(vehicle.credit_seconds, paused ? 0 : vehicle.credit_advances_for);
+            const verifying = seconds < VERIFICATION_TIME;
+            const state = paused ? 'paused' : (verifying ? 'verifying' : 'active');
+            const label = paused ? 'Credit paused' : (verifying ? 'Verifying' : 'Active');
+            return { id, state, label, lot: vehicle.lot, time: formatDuration(seconds) };
         });
+        renderPatrolUnits(units, trackedVehicleId);
 
-        const legendContent = document.getElementById('legend-content');
-        if (legendContent) legendContent.innerHTML = legendHtml;
-
-
-        Object.keys(drawnPolygons).forEach(lot => {
-            if (currentlyOccupiedLots.has(lot)) {
-                authoritativeLotTimes[lot] = (authoritativeLotTimes[lot] || 0) + 1;
+        for (const [lot, data] of Object.entries(lotState.current_shift ?? {})) {
+            const timer = document.getElementById(`timer-${lot}`);
+            if (timer) {
+                timer.textContent = formatDuration(liveCreditSeconds(
+                    data.total_seconds, currentLayoffs.has(lot) ? 0 : data.credit_advances_for,
+                ));
             }
-            
-            if (authoritativeLotTimes[lot] !== undefined) {
-                const sidebarTimerSpan = document.getElementById(`timer-${lot}`);
-                if (sidebarTimerSpan) {
-                    const totalSecs = authoritativeLotTimes[lot];
-                    const mins = Math.floor(totalSecs / 60);
-                    const secs = totalSecs % 60;
-                    sidebarTimerSpan.innerHTML = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-                }
-            }
-        });
+        }
     }
 
     setInterval(updateLiveTimers, 1000);
@@ -755,7 +552,6 @@ document.addEventListener('DOMContentLoaded', function() {
     // --- 5. DYNAMIC SIDEBAR LIST ---
     function updateSidebar() {
         const gridBox = document.getElementById('lot-grid');
-        const layoffBox = document.getElementById('layoff-container'); // Grab the lay-off container
         if (!gridBox || Object.keys(drawnPolygons).length === 0) return;
 
         let lotsToDisplay = Object.keys(drawnPolygons);
@@ -764,15 +560,10 @@ document.addEventListener('DOMContentLoaded', function() {
         const completedLots = [];
         const partialLots = [];
         const previousLots = [];
-        const layoffLots = []; // NEW: Array to catch the off-limits lots
 
         lotsToDisplay.forEach(lot => {
-            // 1. OVERRIDE: Check layoffs FIRST so they get trapped here!
-            if (currentLayoffs && currentLayoffs.has(lot)) {
-                layoffLots.push(lot);
-            } 
-            // 2. Otherwise, sort them normally based on live data
-            else if (currentlyOccupiedLots.has(lot)) {
+            if (currentLayoffs.has(lot)) return;
+            if (currentlyOccupiedLots.has(lot)) {
                 activeLots.push(lot);
             } else if (lotState.current_shift && lotState.current_shift[lot]) {
                 if (lotState.current_shift[lot].status === 'completed') {
@@ -809,9 +600,6 @@ document.addEventListener('DOMContentLoaded', function() {
             if (type === 'active') {
                 bgColor = '#28a745'; textColor = '#ffffff'; borderColor = '#198754'; 
                 timeText = `<span id="timer-${lotName}">00:00</span>`;
-            } else if (type === 'layoff') {
-                bgColor = '#f8d7da'; textColor = '#842029'; borderColor = '#dc3545'; 
-                timeText = 'All Day'; 
             } else if (type === 'partial') {
                 bgColor = '#ffc107'; textColor = '#000000'; borderColor = '#d39e00'; 
                 const totalSecs = lotData.total_seconds || 0;
@@ -869,296 +657,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         if (html !== '') gridBox.innerHTML = html;
 
-     // --- RENDER LAYOFF BOX ---
-        const savedLayoffs = JSON.parse(localStorage.getItem('savedLayoffs') || '{}');
-        const layoffKeys = Object.keys(savedLayoffs);
-
-        if (layoffKeys.length > 0) {
-            // Sort lots numerically
-            layoffKeys.sort((a, b) => parseInt(a.replace(/\D/g, '')) - parseInt(b.replace(/\D/g, '')));
-
-            let layoffHtml = `<div style="display: flex; flex-wrap: wrap; gap: 8px; width: 100%;">`;
-            
-            layoffKeys.forEach(lot => {
-                const timeText = savedLayoffs[lot] || 'All Day';
-                const lotNum = lot.replace(/^Lot\s+/i, '').replace('_', ' / '); // preserves 16A, 40S, and makes 10_11 into 10 / 11
-                layoffHtml += `
-                    <div class="layoff-badge" style="
-                        display: inline-flex;
-                        flex-direction: column;
-                        align-items: center;
-                        justify-content: center;
-                        min-width: 68px;
-                        padding: 4px 10px;
-                        border-radius: 6px;
-                        background-color: #fee2e2;
-                        border: 1.5px solid #dc2626;
-                        color: #991b1b;
-                        box-sizing: border-box;
-                    ">
-                        <span style="font-size: 1.05rem; font-weight: 800; line-height: 1.1;">${lotNum}</span>
-                        <span style="font-size: 0.75rem; font-weight: 500; margin-top: 1px;">${timeText}</span>
-                    </div>
-                `;
-            });
-            layoffHtml += `</div>`;
-            
-            layoffBox.innerHTML = layoffHtml;
-            // Strip the dashed border away so it looks flush
-            layoffBox.style.border = "none";
-            layoffBox.style.background = "transparent";
-            layoffBox.style.padding = "0";
-            layoffBox.style.display = "block";
-        } else {
-            // Restore the empty dashed placeholder if there are no layoffs
-            layoffBox.innerHTML = '<em style="color: #adb5bd; font-size: 0.85em;">Awaiting lay-off data...</em>';
-            layoffBox.style.border = "1px dashed #ced4da";
-            layoffBox.style.background = "#f8f9fa";
-            layoffBox.style.padding = "10px";
-            layoffBox.style.display = "flex";
-            layoffBox.style.alignItems = "center";
-            layoffBox.style.justifyContent = "center";
-        }
-        
     }
-    
-
-    // --- COMPLETE LAYOFF CONTROLLER ---
-
-    let pendingLayoffs = {};
-    let activeLotForTimeModal = null;
-
-    function populateTimes() {
-    const start = document.getElementById('startTimeSelect');
-    const end = document.getElementById('endTimeSelect');
-    if (!start || !end) return;
-    start.innerHTML = '';
-    end.innerHTML = '';
-
-    for (let h = 0; h < 24; h++) {
-        for (let m = 0; m < 60; m += 30) {
-        const hh = String(h).padStart(2, '0');
-        const mm = String(m).padStart(2, '0');
-        const t = `${hh}:${mm}`;
-        start.add(new Option(t, t));
-        end.add(new Option(t, t));
-        }
-    }
-    start.value = "07:00";
-    end.value = "17:00";
-    }
-
-    function getStatusColor(lotName) {
-    if (typeof currentlyOccupiedLots !== 'undefined' && (currentlyOccupiedLots.has(lotName) || currentlyOccupiedLots.has(`Lot ${lotName}`))) {
-        return 'pill-status-active';
-    }
-    if (typeof lotState !== 'undefined') {
-        const full = lotName.startsWith('Lot ') ? lotName : `Lot ${lotName}`;
-        if (lotState.current_shift && (lotState.current_shift[full] || lotState.current_shift[lotName])) {
-        const item = lotState.current_shift[full] || lotState.current_shift[lotName];
-        if (item.status === 'completed') return 'pill-status-completed';
-        }
-        if (lotState.previous_shifts && (lotState.previous_shifts[full] || lotState.previous_shifts[lotName])) {
-        return 'pill-status-previous';
-        }
-    }
-    return 'pill-status-pending';
-    }
-
-    function openMainModal() {
-    populateTimes();
-    const saved = JSON.parse(localStorage.getItem('savedLayoffs') || '{}');
-    const hadRecent = localStorage.getItem('hasHadLayoffs') === 'true';
-    pendingLayoffs = { ...saved };
-
-    const header = document.getElementById('layoffModalHeader');
-    if (header) {
-        header.textContent = hadRecent ? 'Recent Layoffs' : 'All Lots';
-    }
-
-    // Comprehensive list of campus lots, or read dynamically from drawnPolygons
-   // Comprehensive list of campus lots, or read dynamically from drawnPolygons
-    // Filter out static icons (B67, CFA, MCD, CANES) so only real traffic lots appear
-    let lots = [];
-    if (typeof drawnPolygons !== 'undefined' && Object.keys(drawnPolygons).length > 0) {
-        lots = Object.keys(drawnPolygons).filter(lotName => {
-            const poly = drawnPolygons[lotName];
-            // Skip icons and explicit food/warehouse keys
-            return poly && !poly.isStaticIcon && !['Lot B67', 'CFA', 'MCD', 'CANES'].includes(lotName);
-        });
-    }
-
-    // Sort numerically
-    lots.sort((a, b) => {
-    const numA = parseInt((a.match(/\d+/) || ['999'])[0], 10);
-    const numB = parseInt((b.match(/\d+/) || ['999'])[0], 10);
-    if (numA !== numB) return numA - numB;
-    return a.localeCompare(b); // Sorts 16A before 16B cleanly
-}); 
-
-    const grid = document.getElementById('pillGrid');
-    grid.innerHTML = '';
-
-    lots.forEach(rawLot => {
-        // Keep the exact key (stripping only the leading "Lot " if present, but preserving underscores and letters)
-        const lotKey = rawLot.replace(/^Lot\s+/i, '').trim(); 
-        const isSelected = !!pendingLayoffs[lotKey] || !!pendingLayoffs[rawLot];
-
-        const pill = document.createElement('div');
-        pill.className = `pill-btn ${getStatusColor(rawLot)} ${isSelected ? 'pill-layoff-selected' : ''}`;
-        pill.textContent = lotKey; // Displays "10_11", "16A", "40", etc.
-        pill.dataset.lot = lotKey;
-
-        pill.addEventListener('click', () => {
-            if (pendingLayoffs[lotKey] || pendingLayoffs[rawLot]) {
-                // Deselect immediately
-                delete pendingLayoffs[lotKey];
-                delete pendingLayoffs[rawLot];
-                delete pendingLayoffs[`Lot ${lotKey}`];
-                pill.classList.remove('pill-layoff-selected');
-            } else {
-                // Open Time Modal
-                activeLotForTimeModal = lotKey;
-                const allDayCb = document.getElementById('allDayCheckbox');
-                if (allDayCb) allDayCb.checked = true;
-                const timeInputs = document.getElementById('customTimeInputs');
-                if (timeInputs) timeInputs.style.display = 'none';
-                const tModal = document.getElementById('timeModal');
-                if (tModal) tModal.style.display = 'flex';
-            }
-        });
-
-        grid.appendChild(pill);
-    });
-
-    document.getElementById('layoffModal').style.display = 'flex';
-    }
-
-    // Bind Open Button
-    const openBtn = document.getElementById('openLayoffsBtn');
-    if (openBtn) openBtn.onclick = openMainModal;
-
-    // Toggle Time dropdown visibility when checkbox changes
-    const allDayCb = document.getElementById('allDayCheckbox');
-    if (allDayCb) {
-    allDayCb.onchange = function() {
-        document.getElementById('customTimeInputs').style.display = this.checked ? 'none' : 'flex';
-    };
-    }
-
-    // Time Confirm
-    const confirmBtn = document.getElementById('confirmTimeBtn');
-    if (confirmBtn) {
-    confirmBtn.onclick = function() {
-        if (!activeLotForTimeModal) return;
-        const isAllDay = document.getElementById('allDayCheckbox').checked;
-        let timeStr = 'All Day';
-        if (!isAllDay) {
-        const s = document.getElementById('startTimeSelect').value;
-        const e = document.getElementById('endTimeSelect').value;
-        timeStr = `${s} - ${e}`;
-        }
-        pendingLayoffs[activeLotForTimeModal] = timeStr;
-        
-        const pill = document.querySelector(`.pill-btn[data-lot="${activeLotForTimeModal}"]`);
-        if (pill) pill.classList.add('pill-layoff-selected');
-
-        document.getElementById('timeModal').style.display = 'none';
-        activeLotForTimeModal = null;
-    };
-    }
-
-    // Time Cancel
-    const cancelBtn = document.getElementById('cancelTimeBtn');
-    if (cancelBtn) {
-    cancelBtn.onclick = function() {
-        document.getElementById('timeModal').style.display = 'none';
-        activeLotForTimeModal = null;
-    };
-    }
-
-    // Main Modal Close (X)
-    const closeX = document.getElementById('closeLayoffModal');
-    if (closeX) {
-    closeX.onclick = function() {
-        document.getElementById('layoffModal').style.display = 'none';
-    };
-    }
-
-    // Click outside to close (Modal 1)
-    const mainModal = document.getElementById('layoffModal');
-    if (mainModal) {
-    mainModal.onclick = function(e) {
-        if (e.target === mainModal) mainModal.style.display = 'none';
-    };
-    }
-
-    // Click outside to close (Modal 2)
-    const timeModal = document.getElementById('timeModal');
-    if (timeModal) {
-    timeModal.onclick = function(e) {
-        if (e.target === timeModal) {
-        timeModal.style.display = 'none';
-        activeLotForTimeModal = null;
-        }
-    };
-    }
-
-    // Clear All Layoffs Button
-    const clearBtn = document.getElementById('clearAllLayoffsBtn');
-    if (clearBtn) {
-        clearBtn.onclick = function() {
-            // 1. Wipe the in-memory pending selections
-            pendingLayoffs = {};
-
-            // 2. Remove all red styling from pills currently in the modal
-            document.querySelectorAll('#pillGrid .pill-btn').forEach(pill => {
-                pill.classList.remove('pill-layoff-selected');
-            });
-
-            // 3. Clear storage and global Set immediately
-            localStorage.removeItem('savedLayoffs');
-            localStorage.removeItem('hasHadLayoffs');
-            
-            if (typeof currentLayoffs !== 'undefined') {
-                currentLayoffs.clear();
-            }
-
-            // 4. Update header title back to 'All Lots'
-            const header = document.getElementById('layoffModalHeader');
-            if (header) header.textContent = 'All Lots';
-
-            // 5. Instantly refresh the sidebar and polygons
-            updateSidebar();
-            if (typeof updateDashboard === 'function') {
-                updateDashboard();
-            }
-        };
-    }
-    
-    // Done Button: Commit and Refresh Sidebar
-    const doneBtn = document.getElementById('saveLayoffsDoneBtn');
-        if (doneBtn) {
-        doneBtn.onclick = function() {
-            localStorage.setItem('savedLayoffs', JSON.stringify(pendingLayoffs));
-            if (Object.keys(pendingLayoffs).length > 0) {
-            localStorage.setItem('hasHadLayoffs', 'true');
-            }
-
-            if (typeof currentLayoffs !== 'undefined') {
-                currentLayoffs.clear();
-                Object.keys(pendingLayoffs).forEach(k => {
-                    currentLayoffs.add(`Lot ${k}`);
-                    currentLayoffs.add(k);
-                    currentLayoffs.add(k.replace('/', '_')); // Handles 10/11 vs 10_11 polygon keys
-                    currentLayoffs.add(`Lot ${k.replace('/', '_')}`);
-                });
-            }
-
-            document.getElementById('layoffModal').style.display = 'none';
-            if (typeof updateSidebar === 'function') updateSidebar();
-        };
-    };
 
     // ==========================================
     // --- MAP OVERLAY CONTROLS CONTROLLER ---
@@ -1258,8 +757,8 @@ document.addEventListener('DOMContentLoaded', function() {
     // --- CAMERA & VEHICLE TRACKING BUTTONS ---
     // ==========================================
 
-    // Global Vehicle Tracking (Fired by the crosshair buttons in the legend)
-    window.focusVehicle = function(vId) {
+    // Focus control shared by the patrol unit buttons.
+    function focusVehicle(vId) {
         if (trackedVehicleId === vId) {
             // If already tracking this car, clicking it again turns tracking off
             cameraLockMode = 'auto';
@@ -1276,7 +775,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 map.flyTo([vData.latitude, vData.longitude], map.getZoom(), { animate: true, duration: 1 });
             }
         }
-    };
+    }
 
     // Auto-Campus Focus Button (Restores normal auto-zooming)
     const camAutoBtn = document.getElementById('cam-auto-btn');

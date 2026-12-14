@@ -29,4 +29,5 @@ urlpatterns = [
     path('api/completed_patrols/', api_completed_patrols, name='api_completed_patrols'),
     path('api/vehicle_summary/', api_vehicle_summary, name='api_vehicle_summary'),
     path('api/ingest_gps/', ingest_gps, name='ingest_gps'),
+    path('api/layoffs/', include('tracker.layoffs.urls')),
 ]
