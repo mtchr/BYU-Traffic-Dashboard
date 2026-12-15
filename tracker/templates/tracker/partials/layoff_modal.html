@@ -1,0 +1,36 @@
+<dialog id="layoff-dialog" class="layoff-dialog" aria-labelledby="layoff-title"
+        data-api-url="{% url 'layoff_collection' %}">
+    <header class="layoff-dialog-header">
+        <h2 id="layoff-title">Manage layoffs</h2>
+        <button id="layoff-close" class="dashboard-button dashboard-button--icon layoff-close" type="button"
+                aria-label="Close" title="Close">×</button>
+    </header>
+    <div class="layoff-dialog-body">
+        <p id="layoff-message" role="alert" hidden></p>
+        <div id="layoff-editor" hidden>
+            <div class="layoff-lot-field">
+                <label for="layoff-lot">Lot</label>
+                <select id="layoff-lot"></select>
+            </div>
+            <p id="layoff-date"></p>
+            <ul id="layoff-schedules" aria-label="Active and scheduled layoffs"></ul>
+            <form id="layoff-form" hidden>
+                {% csrf_token %}
+                <fieldset id="layoff-fields">
+                    <legend id="layoff-form-title">Set layoff</legend>
+                    <label><input type="checkbox" id="layoff-all-day" checked> All Day</label>
+                    <div id="layoff-times" hidden>
+                        <label><input type="checkbox" id="layoff-start-now" checked> Start now</label>
+                        <label>Start time <input type="time" id="layoff-start" disabled></label>
+                        <label><input type="checkbox" id="layoff-until-midnight" checked> End at midnight</label>
+                        <label>End time <input type="time" id="layoff-end" disabled></label>
+                    </div>
+                    <div class="layoff-actions">
+                        <button id="layoff-discard" class="dashboard-button dashboard-button--secondary" type="button" hidden>Discard edit</button>
+                        <button id="layoff-save" class="dashboard-button" type="submit">Save layoff</button>
+                    </div>
+                </fieldset>
+            </form>
+        </div>
+    </div>
+</dialog>

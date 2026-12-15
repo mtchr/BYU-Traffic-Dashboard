@@ -1,12 +1,13 @@
 import json
-from datetime import timedelta
 
 from django.shortcuts import render
 from django.http import JsonResponse, HttpResponse
+from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.utils import timezone
 
-from .models import Lot, Vehicle, VehicleLog, PatrolEntry, LotEvent, Layoff
+from .models import Lot, Vehicle, VehicleLog, PatrolEntry
+from .patrol_reports import build_lot_report, build_vehicle_locations, build_vehicle_summary
 from .utils import get_current_shift_info
 from .geofence import get_lot
 from . import lot_polygons
@@ -119,19 +120,8 @@ def dashboard(request):
 # -------------------------------------------
 @login_required(login_url='/admin/login/')
 def api_vehicles(request):
-    vehicles = Vehicle.objects.all()
-    data = []
-    for v in vehicles:
-        data.append({
-            'vehicle_id': v.vehicle_id,
-            'latitude': v.last_lat,
-            'longitude': v.last_lon,
-            # Because current_lot is an Object now, we grab its .name safely
-            'lot': v.current_lot.name if v.current_lot else None,  
-            'lot_entry_time': v.lot_entry_time.isoformat() if v.lot_entry_time else None,
-            'last_update': v.last_update.isoformat() if v.last_update else None,
-        })
-    return JsonResponse(data, safe=False)
+    return JsonResponse(build_vehicle_locations(), safe=False)
+
 
 def api_polygons(request):
     return JsonResponse({
@@ -142,148 +132,21 @@ def api_polygons(request):
 
 # -------------------------------------------
 
-def merge_intervals(intervals):
-    if not intervals: return 0
-    intervals.sort(key=lambda x: x[0])
-    merged = [intervals[0]]
-    for current in intervals[1:]:
-        last = merged[-1]
-        if current[0] <= last[1]:
-            merged[-1] = (last[0], max(last[1], current[1]))
-        else:
-            merged.append(current)
-    return sum((end - start).total_seconds() for start, end in merged)
-
 def api_completed_patrols(request):
     shift_name, shift_date, _ = get_current_shift_info()
-    
-    day_ledgers = PatrolEntry.objects.filter(shift_date=shift_date).select_related('lot').order_by('enter_time')
-    live_vehicles = Vehicle.objects.exclude(current_lot__isnull=True).select_related('current_lot')
-    now = timezone.now()
-    
-    all_lots = {lot.name: lot.priority_level for lot in Lot.objects.filter(is_static_icon=False)}
-    daily_run_counts = {lot_name: 0 for lot_name in all_lots.keys()}
-    
-    current_shift_intervals = {}
-    current_status = {}
-    previous_shifts_data = {}
-    
-    # NEW: Data structures to hold history for your (i) modals and exit times
-    lot_entries_history = {}
-    latest_exit_times = {}
+    report = build_lot_report(shift_name=shift_name, shift_date=shift_date, now=timezone.now())
+    return JsonResponse(report)
 
-    for entry in day_ledgers:
-        lot_name = entry.lot.name
-        
-        if entry.status == 'completed':
-            daily_run_counts[lot_name] = daily_run_counts.get(lot_name, 0) + 1
 
-        # Format exact times for the (i) modal
-        def format_time(dt):
-            return timezone.localtime(dt).strftime('%H:%M') if timezone.is_aware(dt) else dt.strftime('%H:%M')
-
-        in_str = format_time(entry.enter_time)
-        out_dt = entry.exit_time if entry.exit_time else now
-        out_str = format_time(out_dt)
-        
-        lot_entries_history.setdefault(lot_name, []).append({"in": in_str, "out": out_str})
-        
-        # Track the absolute latest time the vehicle left the lot
-        if not latest_exit_times.get(lot_name) or out_dt > latest_exit_times[lot_name]:
-            latest_exit_times[lot_name] = out_dt
-
-        if entry.shift_name == shift_name:
-            current_shift_intervals.setdefault(lot_name, []).append((entry.enter_time, out_dt))
-            if current_status.get(lot_name) != 'completed':
-                current_status[lot_name] = entry.status
-        else:
-            mins, secs = divmod(entry.duration_seconds or 0, 60)
-            previous_shifts_data[lot_name] = {
-                "status": entry.status, 
-                "time": f"{mins:02d}:{secs:02d}",
-                "entries": lot_entries_history.get(lot_name, []),
-                "last_completed": latest_exit_times[lot_name].isoformat()
-            }
-
-    for v in live_vehicles:
-        if v.lot_entry_time and v.current_lot:
-            lot_name = v.current_lot.name
-            current_shift_intervals.setdefault(lot_name, []).append((v.lot_entry_time, now))
-            
-            # Show live active status inside the modal
-            def format_time(dt):
-                return timezone.localtime(dt).strftime('%H:%M') if timezone.is_aware(dt) else dt.strftime('%H:%M')
-            in_str = format_time(v.lot_entry_time)
-            lot_entries_history.setdefault(lot_name, []).append({"in": in_str, "out": "Active"})
-
-    current_shift_data = {}
-    for lot_name, intervals in current_shift_intervals.items():
-        total_secs = merge_intervals(intervals)
-        mins, secs = divmod(int(total_secs), 60)
-        
-        current_shift_data[lot_name] = {
-            "status": current_status.get(lot_name, 'partial'),
-            "time": f"{mins:02d}:{secs:02d}",
-            "total_seconds": int(total_secs),
-            "daily_runs": daily_run_counts.get(lot_name, 0),
-            "priority": all_lots.get(lot_name, 'low'),
-            "entries": lot_entries_history.get(lot_name, []),
-            "last_completed": latest_exit_times[lot_name].isoformat() if lot_name in latest_exit_times else None
-        }
-
-    for lot_name, data in previous_shifts_data.items():
-        if lot_name not in current_shift_data:
-            data["daily_runs"] = daily_run_counts.get(lot_name, 0)
-            data["priority"] = all_lots.get(lot_name, 'low')
-
-    for lot_name, priority in all_lots.items():
-        if lot_name not in current_shift_data and lot_name not in previous_shifts_data:
-            current_shift_data[lot_name] = {
-                "status": "pending", "time": "--:--", "total_seconds": 0, "daily_runs": 0, "priority": priority, "entries": [], "last_completed": None
-            }
-
-    food_stop_count = day_ledgers.filter(lot__name__in=['CFA', 'MCD', 'CANES'], duration_seconds__gte=15).count()
-
-    return JsonResponse({'current_shift': current_shift_data, 'previous_shifts': previous_shifts_data, 'food_stop_count': food_stop_count})
-# -------------------------------------------
-
+@never_cache
 def api_vehicle_summary(request):
     shift_name, shift_date, shift_start = get_current_shift_info()
-    now = timezone.now()
-    elapsed_shift_seconds = max((now.replace(tzinfo=None) - shift_start.replace(tzinfo=None)).total_seconds(), 1)
-    
-    ledgers = PatrolEntry.objects.filter(shift_date=shift_date, shift_name=shift_name).select_related('vehicle')
+    report = build_vehicle_summary(
+        shift_name=shift_name, shift_date=shift_date, shift_start=shift_start, now=timezone.now(),
+        include_details=request.user.is_authenticated,
+    )
+    return JsonResponse(report, safe=False)
 
-    summary = {}
-    for entry in ledgers:
-        vid = entry.vehicle.vehicle_id # Get vehicle ID from the related object
-        if vid not in summary:
-            summary[vid] = {"total_seconds": 0, "completed_lots": 0, "partial_lots": 0}
-
-        summary[vid]["total_seconds"] += (entry.duration_seconds or 0)
-        
-        if entry.status == 'completed':
-            summary[vid]["completed_lots"] += 1
-        elif entry.status == 'partial':
-            summary[vid]["partial_lots"] += 1
-
-    results = []
-    for vid, data in summary.items():
-        patrol_secs = min(data["total_seconds"], elapsed_shift_seconds)
-        patrol_pct = (patrol_secs / elapsed_shift_seconds) * 100
-        transit_pct = 100 - patrol_pct
-
-        mins, secs = divmod(int(patrol_secs), 60)
-        results.append({
-            "vehicle_id": vid,
-            "time_str": f"{mins:02d}:{secs:02d}",
-            "completed_lots": data["completed_lots"],
-            "patrol_pct": patrol_pct,
-            "transit_pct": transit_pct
-        })
-
-    results.sort(key=lambda x: x["patrol_pct"], reverse=True)
-    return JsonResponse(results, safe=False)
 
 # -------------------------------------------
 # HARDWARE INGESTION ENDPOINT (RASPBERRY PI)

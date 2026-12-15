@@ -1,0 +1,44 @@
+<section id="patrol-units" class="patrol-units" aria-label="Patrol units" hidden>
+    <div id="patrol-unit-tabs" class="patrol-unit-tabs" role="tablist" aria-label="Patrol units">
+        <button id="patrol-units-tab" class="patrol-unit-tab" type="button" role="tab"
+                aria-selected="true" aria-controls="patrol-unit-overview">Patrol Units</button>
+    </div>
+    <div id="patrol-unit-overview" class="patrol-unit-overview" role="tabpanel" aria-labelledby="patrol-units-tab">
+        <ul id="legend-content" class="patrol-units-list">
+            <li id="patrol-units-empty" class="patrol-units-empty">Awaiting location data</li>
+        </ul>
+    </div>
+    <div id="patrol-unit-selection" class="patrol-unit-selection" role="tabpanel" hidden>
+        <div class="patrol-unit-current">
+            <strong id="patrol-unit-current-lot"></strong>
+            <span id="patrol-unit-current-time" class="patrol-unit-time"></span>
+            <span id="patrol-unit-active" class="patrol-unit-active" hidden>Active</span>
+            <span id="patrol-unit-paused" class="patrol-unit-paused" hidden>Timer paused</span>
+        </div>
+        <div class="patrol-unit-actions">
+            <button id="patrol-shift-details" class="dashboard-button" type="button">Shift details</button>
+        </div>
+    </div>
+</section>
+
+<dialog id="patrol-shift-dialog" class="patrol-shift-dialog" aria-labelledby="patrol-shift-title">
+    <header class="patrol-shift-header">
+        <h2 id="patrol-shift-title">Shift details</h2>
+        <form method="dialog">
+            <button class="dashboard-button dashboard-button--icon patrol-shift-close" type="submit"
+                    aria-label="Close" title="Close">×</button>
+        </form>
+    </header>
+    <div class="patrol-shift-body">
+        <p id="patrol-shift-message" hidden></p>
+        <dl id="patrol-shift-totals" class="patrol-shift-totals">
+            <div><dt>Patrol time</dt><dd id="patrol-shift-time"></dd></div>
+            <div><dt>Lots cleared</dt><dd id="patrol-shift-cleared"></dd></div>
+            <div><dt>Patrol share</dt><dd id="patrol-shift-share"></dd></div>
+        </dl>
+        <div id="patrol-shift-history" class="patrol-shift-history" hidden>
+            <h3>Recent visits</h3>
+            <ul id="patrol-shift-visits"></ul>
+        </div>
+    </div>
+</dialog>

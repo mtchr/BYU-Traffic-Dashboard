@@ -1,0 +1,192 @@
+.layoff-panel-heading,
+.layoff-dialog-header,
+.layoff-actions {
+    display: flex;
+    align-items: center;
+    gap: .625rem;
+}
+
+.layoff-panel-heading,
+.layoff-dialog-header {
+    justify-content: space-between;
+}
+
+.layoff-panel-heading { margin-bottom: .625rem; }
+.layoff-panel-heading h3 { margin: 0; }
+
+.layoff-dialog {
+    box-sizing: border-box;
+    width: min(34rem, calc(100vw - 1.5rem));
+    max-height: calc(100vh - 1.5rem);
+    max-height: calc(100dvh - 1.5rem);
+    padding: 0;
+    border: 1px solid #cbd5e1;
+    border-radius: .875rem;
+    color: #1e293b;
+    background: #fff;
+    box-shadow: 0 1.25rem 3rem rgb(15 23 42 / 25%);
+}
+
+.layoff-dialog::backdrop { background: rgb(15 23 42 / 55%); }
+.layoff-dialog [hidden] { display: none !important; }
+
+.layoff-dialog-header {
+    padding: .875rem 1.25rem;
+    color: #fff;
+    background: var(--dark-blue);
+    box-shadow: none;
+}
+
+.layoff-dialog-header h2 { margin: 0; font-size: 1.2rem; }
+.layoff-close { border-color: rgb(255 255 255 / 50%); }
+.layoff-close:hover:not(:disabled) { border-color: #fff; }
+.layoff-close:focus-visible { outline-color: #fff; }
+.layoff-dialog-body { padding: 1.125rem 1.25rem 1.25rem; }
+
+.layoff-lot-field label {
+    display: block;
+    margin-bottom: .375rem;
+    color: var(--dark-blue);
+    font-weight: 600;
+}
+
+.layoff-dialog select,
+.layoff-dialog input[type="time"] {
+    border: 1px solid #aabed3;
+    border-radius: .5rem;
+    background: #fff;
+    color: var(--dark-blue);
+    font: inherit;
+}
+
+.layoff-dialog select {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: .5rem .7rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.layoff-dialog select:disabled,
+.layoff-dialog input:disabled { opacity: .7; cursor: default; }
+
+.layoff-dialog select:focus-visible,
+.layoff-dialog input:focus-visible { outline: 2px solid #367dba; outline-offset: 2px; }
+
+.layoff-dialog input[type="time"] {
+    margin-left: .25rem;
+    padding: .25rem .5rem;
+}
+
+.layoff-dialog input[type="checkbox"] { accent-color: var(--dark-blue); }
+
+#layoff-date { margin: .5rem 0 0; color: #475569; font-size: .875rem; }
+
+#layoff-message {
+    margin: 0 0 .875rem;
+    padding: .625rem .75rem;
+    border-radius: .5rem;
+    background: #fef2f2;
+    color: #991b1b;
+}
+
+#layoff-schedules {
+    display: grid;
+    gap: .5rem;
+    margin: .875rem 0;
+    padding: 0;
+    list-style: none;
+}
+
+#layoff-schedules:empty { margin: 0; }
+
+.layoff-schedule {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .625rem;
+    padding: .5rem;
+    border: 1px solid #d8e3ef;
+    border-radius: .625rem;
+    background: #f5f8fc;
+    font-size: .9rem;
+}
+
+.layoff-cancel {
+    border-color: #f0b4b5;
+    background: #fff;
+    color: #a12029;
+}
+
+.layoff-cancel:hover:not(:disabled) {
+    border-color: #dfa3a7;
+    background: #fce8e8;
+}
+
+#layoff-fields {
+    min-width: 0;
+    margin: .875rem 0 0;
+    padding: .625rem .875rem .875rem;
+    border: 1px solid #cbd5e1;
+    border-radius: .625rem;
+    background: #f8fafc;
+}
+
+#layoff-form-title { color: var(--dark-blue); font-weight: 600; padding: 0 .25rem; }
+#layoff-fields label { display: block; margin: .4rem 0; }
+
+.layoff-actions {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    margin-top: .875rem;
+    padding-top: .875rem;
+    border-top: 1px solid #d8e3ef;
+}
+
+.layoff-actions #layoff-save { min-width: 7.5rem; }
+
+.layoff-badges {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: .5rem;
+    min-height: 2.75rem;
+    padding: .625rem;
+    border: 1px dashed #ced4da;
+    border-radius: .5rem;
+    background: #f8f9fa;
+}
+
+.layoff-badge {
+    box-sizing: border-box;
+    display: grid;
+    gap: .125rem;
+    justify-items: center;
+    max-width: 100%;
+    padding: .375rem .625rem;
+    border: 1px solid #e7a0a3;
+    border-radius: .65rem;
+    background: #fff0f0;
+    color: #991b1b;
+    font-size: .75rem;
+    text-align: center;
+}
+
+.layoff-badge strong { font-size: .9rem; }
+
+.layoff-badge[data-state="scheduled"] {
+    border-color: #b7c9dd;
+    background: #edf4fb;
+    color: #244769;
+}
+
+@media (max-width: 440px) {
+    .layoff-dialog-header, .layoff-dialog-body { padding-inline: .875rem; }
+    .layoff-schedule { gap: .375rem; }
+}
+
+@media (pointer: coarse) {
+    .layoff-dialog .dashboard-button, .layoff-panel .dashboard-button { min-height: 2.75rem; }
+    .layoff-dialog .dashboard-button--icon { min-width: 2.75rem; }
+}
