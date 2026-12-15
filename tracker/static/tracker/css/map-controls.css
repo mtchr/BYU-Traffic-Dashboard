@@ -91,3 +91,21 @@
 }
 .cam-btn:hover { background: #f8f9fa; color: #002e5d; }
 .cam-btn:not(:last-child) { border-right: 1px solid #dee2e6; }
+
+@container dashboard-map (max-width: 43rem) {
+    .map-overlay-controls {
+        top: .625rem;
+        inset-inline: .625rem;
+        justify-content: flex-end;
+        gap: .375rem;
+    }
+
+    .search-container, .lot-search-input { min-width: 0; }
+    .lot-search-btn, .camera-btn-group { flex-shrink: 0; }
+}
+
+@container dashboard-map (max-width: 22rem) {
+    .lot-search-input { padding-inline: .5rem; }
+    .lot-search-btn { padding-inline: .55rem; }
+    .cam-btn { padding-inline: .48rem; }
+}

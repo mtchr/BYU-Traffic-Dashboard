@@ -2,6 +2,7 @@ import json
 
 from django.shortcuts import render
 from django.http import JsonResponse, HttpResponse
+from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.utils import timezone
 
@@ -137,10 +138,12 @@ def api_completed_patrols(request):
     return JsonResponse(report)
 
 
+@never_cache
 def api_vehicle_summary(request):
     shift_name, shift_date, shift_start = get_current_shift_info()
     report = build_vehicle_summary(
         shift_name=shift_name, shift_date=shift_date, shift_start=shift_start, now=timezone.now(),
+        include_details=request.user.is_authenticated,
     )
     return JsonResponse(report, safe=False)
 

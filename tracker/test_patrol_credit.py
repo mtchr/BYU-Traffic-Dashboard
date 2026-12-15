@@ -148,6 +148,30 @@ class PatrolCreditReportTests(DatabaseTestCase):
             (vehicle['vehicle_id'], vehicle['completed_lots'], vehicle['time_str']) for vehicle in vehicles
         ], [(third_vehicle.pk, 1, '20:00')])
 
+    def test_shift_details_list_recent_visits_only_for_signed_in_users(self):
+        self.record(clock(8), clock(8, 20))
+        self.record(clock(8, 25), clock(8, 42))
+        self.record(clock(8, 50), clock(9, 10))
+        self.record(clock(9, 20), clock(9, 42))
+        self.create_layoff(clock(9, 5), clock(9, 15))
+
+        def summary():
+            return self.get(clock(10), '/api/vehicle_summary/')[0]
+
+        details = summary()
+        self.assertEqual(details['patrol_seconds'], 4440)
+        self.assertEqual(details['recent_visits'], [
+            {'lot': self.lot.name, 'seconds': 1320},
+            {'lot': self.lot.name, 'seconds': 900},
+            {'lot': self.lot.name, 'seconds': 1020},
+        ])
+
+        self.client.logout()
+        public_summary = summary()
+        self.assertEqual(public_summary['time_str'], details['time_str'])
+        self.assertNotIn('patrol_seconds', public_summary)
+        self.assertNotIn('recent_visits', public_summary)
+
     def test_fully_excluded_visit_remains_in_history_without_credit(self):
         self.record(clock(9, 10), clock(9, 30))
         self.create_layoff(clock(9), clock(10))
@@ -155,6 +179,7 @@ class PatrolCreditReportTests(DatabaseTestCase):
         vehicle = self.get(clock(10, 10), '/api/vehicle_summary/')[0]
         self.assertEqual((lot['total_seconds'], lot['status'], lot['daily_runs']), (0, 'pending', 0))
         self.assertEqual((vehicle['time_str'], vehicle['completed_lots']), ('00:00', 0))
+        self.assertEqual(vehicle['recent_visits'], [])
         self.assertEqual(lot['entries'], [{'in': '09:10', 'out': '09:30'}])
 
     def test_live_timers_stop_during_layoff_and_resume_after_cancellation(self):

@@ -1,5 +1,7 @@
 """Build dashboard readouts from saved visits, live locations, and approved layoff rules."""
 
+from collections import defaultdict
+
 from django.utils import timezone
 
 from .layoffs.credit import eligible_intervals, eligible_seconds
@@ -166,7 +168,7 @@ def build_lot_report(*, shift_name, shift_date, now):
     }
 
 
-def build_vehicle_summary(*, shift_name, shift_date, shift_start, now):
+def build_vehicle_summary(*, shift_name, shift_date, shift_start, now, include_details=False):
     """Return per-vehicle totals for finalized visits in the current shift."""
     elapsed_shift_seconds = max((now.replace(tzinfo=None) - shift_start.replace(tzinfo=None)).total_seconds(), 1)
 
@@ -176,6 +178,7 @@ def build_vehicle_summary(*, shift_name, shift_date, shift_start, now):
     exclusions = load_exclusions(((entry.lot_id, entry.enter_time) for entry in ledgers), now)
 
     summary = {}
+    recent_visits = defaultdict(list)
     for entry in ledgers:
         credit = finalized_credit(entry, entry.exit_time or now, exclusions.get(entry.lot_id, ()))
         data = summary.setdefault(entry.vehicle_id, {
@@ -186,6 +189,8 @@ def build_vehicle_summary(*, shift_name, shift_date, shift_start, now):
             data["completed_lots"] += 1
         elif credit.status == 'partial':
             data["partial_lots"] += 1
+        if include_details and entry.exit_time and credit.seconds > 0:
+            recent_visits[entry.vehicle_id].append((entry.exit_time, entry.lot.name, credit.seconds))
 
     results = []
     for vid, data in summary.items():
@@ -194,13 +199,18 @@ def build_vehicle_summary(*, shift_name, shift_date, shift_start, now):
         transit_pct = 100 - patrol_pct
 
         mins, secs = divmod(int(patrol_secs), 60)
-        results.append({
+        result = {
             "vehicle_id": vid,
             "time_str": f"{mins:02d}:{secs:02d}",
             "completed_lots": data["completed_lots"],
             "patrol_pct": patrol_pct,
             "transit_pct": transit_pct
-        })
+        }
+        if include_details:
+            visits = sorted(recent_visits[vid], key=lambda visit: visit[0], reverse=True)[:3]
+            result['patrol_seconds'] = int(patrol_secs)
+            result['recent_visits'] = [{'lot': lot, 'seconds': seconds} for _, lot, seconds in visits]
+        results.append(result)
 
     results.sort(key=lambda x: x["patrol_pct"], reverse=True)
     return results

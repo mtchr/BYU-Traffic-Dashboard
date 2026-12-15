@@ -80,7 +80,13 @@
                 const badge = document.createElement('span');
                 badge.className = 'layoff-badge';
                 badge.dataset.state = record.state;
-                badge.textContent = `${record.lot_name} · ${scheduleLabel(record)}`;
+                badge.title = scheduleLabel(record);
+                const lot = document.createElement('strong');
+                lot.textContent = record.lot_name;
+                const detail = document.createElement('span');
+                const time = record.all_day ? 'All Day' : `${timeLabel(record.starts_at)} – ${timeLabel(record.ends_at)}`;
+                detail.textContent = record.state === 'scheduled' ? `Scheduled · ${time}` : time;
+                badge.append(lot, detail);
                 return badge;
             });
             sidebar.replaceChildren(...badges);
@@ -169,24 +175,28 @@
             list.replaceChildren();
             for (const record of records) {
                 const row = document.createElement('li');
-                const actions = document.createElement('div');
-                actions.className = 'layoff-actions';
-                row.append(scheduleLabel(record), actions);
+                row.className = 'layoff-schedule';
+                const description = document.createElement('span');
+                description.textContent = scheduleLabel(record);
                 const editButton = document.createElement('button');
                 editButton.type = 'button';
+                editButton.className = 'dashboard-button';
                 editButton.disabled = saving;
                 editButton.textContent = 'Edit';
                 editButton.addEventListener('click', () => beginEdit(record));
                 const cancelButton = document.createElement('button');
                 cancelButton.type = 'button';
+                cancelButton.className = 'dashboard-button dashboard-button--icon layoff-cancel';
                 cancelButton.disabled = saving;
-                cancelButton.textContent = 'Cancel layoff';
+                cancelButton.textContent = '×';
+                cancelButton.setAttribute('aria-label', 'Cancel layoff');
+                cancelButton.title = 'Cancel layoff';
                 cancelButton.addEventListener('click', () => {
                     if (window.confirm('Cancel this layoff?')) {
                         void write(`${record.id}/cancel/`, { version: record.version });
                     }
                 });
-                actions.append(editButton, cancelButton);
+                row.append(cancelButton, description, editButton);
                 list.append(row);
             }
             form.hidden = !lotSelect.value;

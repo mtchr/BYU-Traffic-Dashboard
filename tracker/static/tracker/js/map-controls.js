@@ -1,4 +1,4 @@
-window.createMapControls = function ({ map, coreBounds, extendedBounds, drawnPolygons, getVehicles, refreshDashboard }) {
+window.createMapControls = function ({ map, coreBounds, extendedBounds, drawnPolygons, trackingOverlay, getVehicles, refreshDashboard }) {
     let cameraMode = 'auto';
     let currentCampusView = 'core';
     let trackedVehicleId = null;
@@ -15,23 +15,42 @@ window.createMapControls = function ({ map, coreBounds, extendedBounds, drawnPol
         trackedVehicleId = null;
     }
 
-    function trackedVehiclePosition() {
+    function trackedCameraCenter() {
         const vehicle = getVehicles().find(vehicle => vehicle.vehicle_id === trackedVehicleId);
-        return vehicle?.latitude && vehicle.longitude ? [vehicle.latitude, vehicle.longitude] : null;
+        if (vehicle?.latitude == null || vehicle.longitude == null) return null;
+
+        const position = L.latLng(vehicle.latitude, vehicle.longitude);
+        const overlay = trackingOverlay?.getBoundingClientRect();
+        if (!overlay) return position;
+
+        const viewport = map.getContainer().getBoundingClientRect();
+        const centerX = viewport.left + viewport.width / 2;
+        const centerY = viewport.top + viewport.height / 2;
+        const markerMargin = 24;
+        if (centerX < overlay.left - markerMargin || centerX > overlay.right + markerMargin
+                || centerY < overlay.top - markerMargin || centerY >= overlay.bottom + markerMargin) {
+            return position;
+        }
+
+        // Keep the truck visible below the tab panel on short maps.
+        const markerY = Math.min(overlay.bottom + markerMargin, viewport.bottom - markerMargin);
+        return map.unproject(map.project(position).subtract([0, markerY - centerY]));
     }
 
     function focusVehicle(vehicleId) {
-        if (trackedVehicleId === vehicleId) {
-            resumeAutoFocus();
+        if (vehicleId === null) {
+            if (cameraMode !== 'auto') resumeAutoFocus();
             return;
         }
+        if (trackedVehicleId === vehicleId) return;
 
         cameraMode = 'vehicle';
         trackedVehicleId = vehicleId;
-        const position = trackedVehiclePosition();
-        if (position) {
-            map.flyTo(position, map.getZoom(), { animate: true, duration: 1 });
-        }
+        requestAnimationFrame(() => {
+            if (trackedVehicleId !== vehicleId) return;
+            const center = trackedCameraCenter();
+            if (center) map.flyTo(center, map.getZoom(), { animate: true, duration: 1 });
+        });
     }
 
     function updateCamera(needsExtendedCamera) {
@@ -43,9 +62,9 @@ window.createMapControls = function ({ map, coreBounds, extendedBounds, drawnPol
                 currentCampusView = campusView;
             }
         } else if (cameraMode === 'vehicle' && trackedVehicleId) {
-            const position = trackedVehiclePosition();
-            if (position) {
-                map.panTo(position, { animate: true, duration: 1.5 });
+            const center = trackedCameraCenter();
+            if (center) {
+                map.panTo(center, { animate: true, duration: 1.5 });
             }
         }
     }
