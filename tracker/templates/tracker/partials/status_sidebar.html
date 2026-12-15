@@ -1,0 +1,21 @@
+<div class="status-panel" style="display: flex; flex-direction: column; height: 100%;">
+    <h3 class="panel-header">Traffic Lot Status</h3>
+    <div id="lot-grid" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; overflow-y: auto; flex-grow: 1; padding-right: 5px; align-content: start;"></div>
+
+    <div class="layoff-panel" style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #dee2e6;">
+        <div class="layoff-panel-heading">
+            <h3 class="panel-header">Lay-offs</h3>
+            <button id="openLayoffsBtn" type="button" hidden>Manage</button>
+        </div>
+        <div id="layoff-container" style="background: #f8f9fa; border: 1px dashed #ced4da; border-radius: 8px; padding: 10px; min-height: 45px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+            <div class="empty-state-text">Awaiting lay-off data...</div>
+        </div>
+    </div>
+
+    <div class="vehicle-summary-panel" style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #dee2e6;">
+        <h3 class="panel-header">Vehicle Patrol-Time</h3>
+        <div id="roster-container" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 8px; padding: 10px;">
+            <div class="empty-state-text" style="grid-column: 1 / -1;">Awaiting shift data...</div>
+        </div>
+    </div>
+</div>
