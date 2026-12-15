@@ -15,6 +15,7 @@
     <script src="{% static 'tracker/js/layoffs.js' %}" defer></script>
     <script src="{% static 'tracker/js/patrol-units.js' %}" defer></script>
     <script src="{% static 'tracker/js/map-controls.js' %}" defer></script>
+    <script src="{% static 'tracker/js/dashboard-polling.js' %}" defer></script>
 </head>
 <body>
 
@@ -128,7 +129,7 @@ document.addEventListener('DOMContentLoaded', function() {
         extendedBounds,
         drawnPolygons,
         getVehicles: () => latestVehicleData,
-        refreshDashboard: updateDashboard,
+        refreshDashboard: () => refreshDashboard(),
     });
     const renderPatrolUnits = window.createPatrolUnitsControl(map, mapControls.focusVehicle);
 
@@ -220,7 +221,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 
                 drawnPolygons[lotName] = poly;
             }
-            updateDashboard(); 
+            updateLotStyles();
+            updateSidebar();
+            updateLotTimers();
         }).catch(error => console.error("Error loading polygons:", error));
 
         
@@ -229,15 +232,17 @@ document.addEventListener('DOMContentLoaded', function() {
     // --- 4. THE MASTER DASHBOARD ENGINE ---
     const vehicleMarkers = {};
     let currentlyOccupiedLots = new Set();
-    let lotState = {}; 
+    let lotState = { current_shift: {}, previous_shifts: {} };
     const refreshSeconds = 5;
-    let creditSnapshotAt = performance.now();
+    let vehicleSnapshotAt = 0;
+    let lotSnapshotAt = 0;
     let currentLayoffs = new Set();
     const layoffs = window.createLayoffController((activeLots) => {
         currentLayoffs = activeLots;
         updateLotStyles();
         updateSidebar();
-        updateLiveTimers();
+        updateLotTimers();
+        updateVehicleTimers();
     });
 
     // --- TIMESTAMP FORMATTER ---
@@ -301,107 +306,98 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
-    function updateDashboard() {
-        void layoffs.refresh().catch(() => {
-            // The layoff controller shows its own error. Continue updating the map.
-        });
-        Promise.all([
-            fetch('/api/vehicles/').then(res => res.json()),
-            fetch('/api/completed_patrols/').then(res => res.json()),
-            fetch('/api/vehicle_summary/').then(res => res.json())
-        ])
-        .then(([vehicleData, completedData, summaryData]) => {
-            currentlyOccupiedLots.clear();
-            let needsExtendedCamera = false;
-            
-            latestVehicleData = vehicleData;
-            lotState = completedData;
-            creditSnapshotAt = performance.now();
+    function applyVehicleLocations(vehicleData, receivedAt) {
+        let needsExtendedCamera = false;
 
-            const rosterContainer = document.getElementById('roster-container');
-            if (summaryData.length > 0) {
-                let rosterHtml = '';
-                const topVehicles = summaryData.slice(0, 3);
-                
-                topVehicles.forEach(stat => {
-                    rosterHtml += `
-                        <div style="display: flex; flex-direction: column; align-items: center;">
-                            <div style="
-                                width: 54px; height: 54px; border-radius: 50%;
-                                background: conic-gradient(#28a745 ${stat.patrol_pct}%, #ced4da ${stat.patrol_pct}% 100%);
-                                display: flex; align-items: center; justify-content: center; margin-bottom: 6px;
-                                box-shadow: 0 2px 5px rgba(0,0,0,0.08);
-                            ">
-                                <div style="
-                                    width: 42px; height: 42px; background-color: #f8f9fa; border-radius: 50%;
-                                    display: flex; align-items: center; justify-content: center;
-                                    font-size: 0.75em; font-weight: bold; color: #002e5d;
-                                ">
-                                    ${Math.round(stat.patrol_pct)}%
-                                </div>
-                            </div>
-                            <div style="font-size: 0.85em; font-weight: bold; color: #002e5d; line-height: 1;">${stat.vehicle_id}</div>
-                            <div style="font-size: 0.65em; color: #6c757d; margin-top: 3px;">${stat.completed_lots} Cleared</div>
-                        </div>
-                    `;
-                });
-                rosterContainer.innerHTML = rosterHtml;
-            } else {
-                rosterContainer.innerHTML = '<em style="color: #6c757d; font-size: 0.85em; grid-column: 1 / -1; text-align: center;">Awaiting shift data...</em>';
+        vehicleData.forEach(vehicle => {
+            const lat = vehicle.latitude;
+            const lon = vehicle.longitude;
+            const v_id = vehicle.vehicle_id;
+
+            if (lat === null || lon === null) return;
+
+            // 1. Determine which icon to use based on the database name
+            let selectedIcon;
+            switch(v_id) {
+                case "SE4":
+                    selectedIcon = vehicleOneIcon;
+                    break;
+                case "SE5":
+                    selectedIcon = vehicleTwoIcon;
+                    break;
+                case "SE6":
+                    selectedIcon = vehicleThreeIcon;
+                    break;
+                default:
+                    selectedIcon = defaultIcon; // Fallback to the blue dot
             }
 
-            // --- 2. Process Live Vehicles ---
-            vehicleData.forEach(vehicle => {
-                const lat = vehicle.latitude;
-                const lon = vehicle.longitude;
-                const v_id = vehicle.vehicle_id;
-                const current_lot = vehicle.lot;
+            // 2. Draw or update the custom image marker
+            if (vehicleMarkers[v_id]) {
+                vehicleMarkers[v_id].setLatLng([lat, lon]);
+                vehicleMarkers[v_id].setIcon(selectedIcon);
+            } else {
+                vehicleMarkers[v_id] = L.marker([lat, lon], {
+                    icon: selectedIcon,
+                    pane: 'vehiclePane'
+                }).bindPopup(`<b>${v_id}</b>`).addTo(map);
+            }
 
-                if (lat === null || lon === null) return; 
+            const vehicleLocation = L.latLng(lat, lon);
+            if (!coreBounds.contains(vehicleLocation)) needsExtendedCamera = true;
+        });
 
-                // 1. Determine which icon to use based on the database name
-                let selectedIcon;
-                switch(v_id) {
-                    case "SE4":
-                        selectedIcon = vehicleOneIcon;
-                        break;
-                    case "SE5":
-                        selectedIcon = vehicleTwoIcon;
-                        break;
-                    case "SE6":
-                        selectedIcon = vehicleThreeIcon;
-                        break;
-                    default:
-                        selectedIcon = defaultIcon; // Fallback to the blue dot
-                }
+        latestVehicleData = vehicleData;
+        vehicleSnapshotAt = receivedAt;
+        mapControls.updateCamera(needsExtendedCamera);
+        updateVehicleTimers();
+    }
 
-                // 2. Draw or update the custom image marker
-                if (vehicleMarkers[v_id]) {
-                    vehicleMarkers[v_id].setLatLng([lat, lon]);
-                    vehicleMarkers[v_id].setIcon(selectedIcon);
-                } else {
-                    vehicleMarkers[v_id] = L.marker([lat, lon], {
-                        icon: selectedIcon,
-                        pane: 'vehiclePane' 
-                    }).bindPopup(`<b>${v_id}</b>`).addTo(map);
-                }
+    function applyLotReport(data, receivedAt) {
+        lotState = data;
+        lotSnapshotAt = receivedAt;
+        // The lot feed records live visits in its own history.
+        currentlyOccupiedLots = new Set(Object.keys(data.current_shift).filter(lot =>
+            data.current_shift[lot].entries.some(entry => entry?.out === 'Active')
+        ));
 
-                const vehicleLocation = L.latLng(lat, lon);
-                if (!coreBounds.contains(vehicleLocation)) needsExtendedCamera = true;
+        updateLotStyles();
+        updateSidebar();
+        updateLotTimers();
+    }
 
-                if (current_lot) {
-                    currentlyOccupiedLots.add(current_lot);
-                }
+    function renderVehicleSummary(summaryData) {
+        const rosterContainer = document.getElementById('roster-container');
+        if (summaryData.length > 0) {
+            let rosterHtml = '';
+            const topVehicles = summaryData.slice(0, 3);
+
+            topVehicles.forEach(stat => {
+                rosterHtml += `
+                    <div style="display: flex; flex-direction: column; align-items: center;">
+                        <div style="
+                            width: 54px; height: 54px; border-radius: 50%;
+                            background: conic-gradient(#28a745 ${stat.patrol_pct}%, #ced4da ${stat.patrol_pct}% 100%);
+                            display: flex; align-items: center; justify-content: center; margin-bottom: 6px;
+                            box-shadow: 0 2px 5px rgba(0,0,0,0.08);
+                        ">
+                            <div style="
+                                width: 42px; height: 42px; background-color: #f8f9fa; border-radius: 50%;
+                                display: flex; align-items: center; justify-content: center;
+                                font-size: 0.75em; font-weight: bold; color: #002e5d;
+                            ">
+                                ${Math.round(stat.patrol_pct)}%
+                            </div>
+                        </div>
+                        <div style="font-size: 0.85em; font-weight: bold; color: #002e5d; line-height: 1;">${stat.vehicle_id}</div>
+                        <div style="font-size: 0.65em; color: #6c757d; margin-top: 3px;">${stat.completed_lots} Cleared</div>
+                    </div>
+                `;
             });
-
-            updateLotStyles();
-
-            mapControls.updateCamera(needsExtendedCamera);
-
-            updateSidebar();
-            updateLiveTimers();
-        })
-        .catch(error => console.error("Error fetching map data:", error));
+            rosterContainer.innerHTML = rosterHtml;
+        } else {
+            rosterContainer.innerHTML = '<em style="color: #6c757d; font-size: 0.85em; grid-column: 1 / -1; text-align: center;">Awaiting shift data...</em>';
+        }
     }
 
     function updateLotStyles() {
@@ -458,11 +454,9 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    setInterval(updateDashboard, refreshSeconds * 1000);
-
     // --- 4.1 THE 1-SECOND LIVE TICKER ---
-    function liveCreditSeconds(seconds, advanceLimit) {
-        const age = (performance.now() - creditSnapshotAt) / 1000;
+    function liveCreditSeconds(seconds, advanceLimit, snapshotAt) {
+        const age = (performance.now() - snapshotAt) / 1000;
         const extra = Math.min(age, refreshSeconds, advanceLimit ?? refreshSeconds);
         return Math.floor((seconds ?? 0) + extra);
     }
@@ -473,7 +467,7 @@ document.addEventListener('DOMContentLoaded', function() {
         return String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
     }
 
-    function updateLiveTimers() {
+    function updateVehicleTimers() {
         const units = latestVehicleData.map((vehicle) => {
             const id = vehicle.vehicle_id;
             if (!vehicle.lot || !vehicle.lot_entry_time) {
@@ -481,25 +475,30 @@ document.addEventListener('DOMContentLoaded', function() {
             }
 
             const paused = currentLayoffs.has(vehicle.lot) || vehicle.credit_advances_for === 0;
-            const seconds = liveCreditSeconds(vehicle.credit_seconds, paused ? 0 : vehicle.credit_advances_for);
+            const seconds = liveCreditSeconds(
+                vehicle.credit_seconds, paused ? 0 : vehicle.credit_advances_for, vehicleSnapshotAt,
+            );
             const verifying = seconds < VERIFICATION_TIME;
             const state = paused ? 'paused' : (verifying ? 'verifying' : 'active');
             const label = paused ? 'Credit paused' : (verifying ? 'Verifying' : 'Active');
             return { id, state, label, lot: vehicle.lot, time: formatDuration(seconds) };
         });
         renderPatrolUnits(units, mapControls.trackedVehicleId);
+    }
 
+    function updateLotTimers() {
         for (const [lot, data] of Object.entries(lotState.current_shift ?? {})) {
             const timer = document.getElementById(`timer-${lot}`);
             if (timer) {
                 timer.textContent = formatDuration(liveCreditSeconds(
-                    data.total_seconds, currentLayoffs.has(lot) ? 0 : data.credit_advances_for,
+                    data.total_seconds, currentLayoffs.has(lot) ? 0 : data.credit_advances_for, lotSnapshotAt,
                 ));
             }
         }
     }
 
-    setInterval(updateLiveTimers, 1000);
+    setInterval(updateVehicleTimers, 1000);
+    setInterval(updateLotTimers, 1000);
 
     // --- 5. DYNAMIC SIDEBAR LIST ---
     function updateSidebar() {
@@ -551,7 +550,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
             if (type === 'active') {
                 bgColor = '#28a745'; textColor = '#ffffff'; borderColor = '#198754'; 
-                timeText = `<span id="timer-${lotName}">00:00</span>`;
+                timeText = `<span id="timer-${lotName}">--:--</span>`;
             } else if (type === 'partial') {
                 bgColor = '#ffc107'; textColor = '#000000'; borderColor = '#d39e00'; 
                 const totalSecs = lotData.total_seconds || 0;
@@ -610,6 +609,50 @@ document.addEventListener('DOMContentLoaded', function() {
         if (html !== '') gridBox.innerHTML = html;
 
     }
+
+    function isRecord(value) {
+        return value !== null && typeof value === 'object' && !Array.isArray(value);
+    }
+
+    function isLotReport(data) {
+        return [data?.current_shift, data?.previous_shifts].every(shift =>
+            isRecord(shift) && Object.values(shift).every(lot => Array.isArray(lot?.entries))
+        );
+    }
+
+    const refreshStatus = document.getElementById('dashboard-refresh-status');
+    const refreshDashboard = window.startDashboardPolling({
+        intervalMs: refreshSeconds * 1000,
+        feeds: [
+            {
+                url: '/api/vehicles/',
+                label: 'Vehicle locations',
+                validate: data => Array.isArray(data) && data.every(vehicle =>
+                    typeof vehicle?.vehicle_id === 'string'
+                    && (vehicle.latitude === null || Number.isFinite(vehicle.latitude))
+                    && (vehicle.longitude === null || Number.isFinite(vehicle.longitude))
+                ),
+                apply: applyVehicleLocations,
+            },
+            {
+                url: '/api/completed_patrols/',
+                label: 'Lot status',
+                validate: isLotReport,
+                apply: applyLotReport,
+            },
+            {
+                url: '/api/vehicle_summary/',
+                label: 'Vehicle patrol-time',
+                validate: data => Array.isArray(data) && data.every(isRecord),
+                apply: renderVehicleSummary,
+            },
+        ],
+        refreshLayoffs: layoffs.refresh,
+        onStatusChange: messages => {
+            refreshStatus.textContent = messages.join(' ');
+            refreshStatus.hidden = messages.length === 0;
+        },
+    });
 });
 </script>
 
