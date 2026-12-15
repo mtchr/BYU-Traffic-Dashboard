@@ -73,11 +73,11 @@ class PatrolCreditReportTests(DatabaseTestCase):
         self.vehicle = Vehicle.objects.create(vehicle_id='CREDIT-TEST')
         self.client.force_login(get_user_model().objects.create_user(username='credit-reviewer'))
 
-    def record(self, start, end):
+    def record(self, start, end, *, vehicle=None, shift_name='Morning'):
         return PatrolEntry.objects.create(
-            lot=self.lot, vehicle=self.vehicle, enter_time=start, exit_time=end,
+            lot=self.lot, vehicle=vehicle or self.vehicle, enter_time=start, exit_time=end,
             duration_seconds=int((end - start).total_seconds()),
-            shift_name='Morning', shift_date=start.date(), status='completed',
+            shift_name=shift_name, shift_date=start.date(), status='completed',
         )
 
     def create_layoff(self, start, end, **kwargs):
@@ -110,6 +110,43 @@ class PatrolCreditReportTests(DatabaseTestCase):
         vehicle = self.get(now, '/api/vehicle_summary/')[0]
         self.assertEqual((lot['total_seconds'], lot['status'], lot['daily_runs']), (1200, 'completed', 1))
         self.assertEqual((vehicle['time_str'], vehicle['completed_lots']), ('20:00', 1))
+
+    def test_overlapping_completed_visits_count_as_one_daily_lot_run(self):
+        other_vehicle = Vehicle.objects.create(vehicle_id='CREDIT-OTHER')
+        self.record(clock(9), clock(9, 20))
+        self.record(clock(9, 5), clock(9, 25), vehicle=other_vehicle)
+
+        now = clock(10)
+        lot = self.get(now, '/api/completed_patrols/')['current_shift'][self.lot.name]
+        self.assertEqual((lot['daily_runs'], lot['total_seconds']), (1, 1500))
+        self.assertEqual(lot['entries'], [
+            {'in': '09:00', 'out': '09:20'},
+            {'in': '09:05', 'out': '09:25'},
+        ])
+        vehicles = self.get(now, '/api/vehicle_summary/')
+        self.assertEqual(
+            {vehicle['vehicle_id']: (vehicle['completed_lots'], vehicle['time_str']) for vehicle in vehicles},
+            {self.vehicle.pk: (1, '20:00'), other_vehicle.pk: (1, '20:00')},
+        )
+
+        self.record(clock(9, 25), clock(9, 45))
+        lot = self.get(now, '/api/completed_patrols/')['current_shift'][self.lot.name]
+        self.assertEqual(lot['daily_runs'], 2)
+
+    def test_overlapping_daily_run_counts_once_across_shift_change(self):
+        second_vehicle = Vehicle.objects.create(vehicle_id='CREDIT-SECOND')
+        third_vehicle = Vehicle.objects.create(vehicle_id='CREDIT-THIRD')
+        self.record(clock(9, 45), clock(10, 8))
+        self.record(clock(9, 48), clock(10, 3), vehicle=second_vehicle)
+        self.record(clock(10, 5), clock(10, 25), vehicle=third_vehicle, shift_name='Afternoon')
+
+        now = clock(10, 55)
+        lot = self.get(now, '/api/completed_patrols/')['current_shift'][self.lot.name]
+        self.assertEqual((lot['daily_runs'], lot['total_seconds']), (1, 1200))
+        vehicles = self.get(now, '/api/vehicle_summary/')
+        self.assertEqual([
+            (vehicle['vehicle_id'], vehicle['completed_lots'], vehicle['time_str']) for vehicle in vehicles
+        ], [(third_vehicle.pk, 1, '20:00')])
 
     def test_fully_excluded_visit_remains_in_history_without_credit(self):
         self.record(clock(9, 10), clock(9, 30))
