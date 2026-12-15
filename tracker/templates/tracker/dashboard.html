@@ -8,25 +8,13 @@
     <link rel="stylesheet" href="{% static 'css/style.css' %}?v=5">
     
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <style>
-        /* --- Map Search & Camera Controls --- */
-    .map-overlay-controls {
-        position: absolute;
-        top: 15px;
-        right: 15px;
-        z-index: 1000; /* Keeps it above the Leaflet map */
-        display: flex;
-        gap: 10px;
-        font-family: 'Segoe UI', sans-serif;
-    }
-    
-    
-    </style>
+    <link rel="stylesheet" href="{% static 'tracker/css/map-controls.css' %}">
     <link rel="stylesheet" href="{% static 'tracker/css/layoffs.css' %}">
     <link rel="stylesheet" href="{% static 'tracker/css/patrol-units.css' %}">
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="{% static 'tracker/js/layoffs.js' %}" defer></script>
     <script src="{% static 'tracker/js/patrol-units.js' %}" defer></script>
+    <script src="{% static 'tracker/js/map-controls.js' %}" defer></script>
 </head>
 <body>
 
@@ -132,10 +120,19 @@ document.addEventListener('DOMContentLoaded', function() {
         maxZoom: 20
     }).addTo(map);
 
-    const renderPatrolUnits = window.createPatrolUnitsControl(map, focusVehicle);
+    const drawnPolygons = {};
+    let latestVehicleData = [];
+    const mapControls = window.createMapControls({
+        map,
+        coreBounds,
+        extendedBounds,
+        drawnPolygons,
+        getVehicles: () => latestVehicleData,
+        refreshDashboard: updateDashboard,
+    });
+    const renderPatrolUnits = window.createPatrolUnitsControl(map, mapControls.focusVehicle);
 
     // --- 3. POLYGON STYLES & FETCH ---
-    const drawnPolygons = {};
     
     const activeLotStyle = { color: "#198754", fillColor: "#28a745", fillOpacity: 0.6, weight: 2 };
     const partialLotStyle = { color: "#d39e00", fillColor: "#ffc107", fillOpacity: 0.6, weight: 2 };
@@ -233,8 +230,6 @@ document.addEventListener('DOMContentLoaded', function() {
     const vehicleMarkers = {};
     let currentlyOccupiedLots = new Set();
     let lotState = {}; 
-    let latestVehicleData = []; 
-    let currentCameraState = 'core'; 
     const refreshSeconds = 5;
     let creditSnapshotAt = performance.now();
     let currentLayoffs = new Set();
@@ -244,10 +239,6 @@ document.addEventListener('DOMContentLoaded', function() {
         updateSidebar();
         updateLiveTimers();
     });
-
-    // --- CAMERA LOCK STATES ---
-    let cameraLockMode = 'auto'; // 'auto', 'manual', 'vehicle'
-    let trackedVehicleId = null;
 
     // --- TIMESTAMP FORMATTER ---
     function formatLastCompleted(isoString) {
@@ -405,24 +396,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
             updateLotStyles();
 
-            // --- CAMERA PANNING & LOCK LOGIC ---
-            if (cameraLockMode === 'auto') {
-                // Let the dashboard automatically jump between Core and Extended based on vehicle bounds
-                if (needsExtendedCamera && currentCameraState !== 'extended') {
-                    map.flyToBounds(extendedBounds, { padding: [0, 0], animate: true, duration: 1.5 }); 
-                    currentCameraState = 'extended';
-                } else if (!needsExtendedCamera && currentCameraState !== 'core') {
-                    map.flyToBounds(coreBounds, { padding: [0, 0], animate: true, duration: 1.5 });
-                    currentCameraState = 'core';
-                }
-            } else if (cameraLockMode === 'vehicle' && trackedVehicleId) {
-                // Smoothly glide to the vehicle's general area every 5 seconds
-                const vData = latestVehicleData.find(v => v.vehicle_id === trackedVehicleId);
-                if (vData && vData.latitude && vData.longitude) {
-                    // panTo gently slides the camera to the new coordinates without altering the user's zoom
-                    map.panTo([vData.latitude, vData.longitude], { animate: true, duration: 1.5 });
-                }
-            }
+            mapControls.updateCamera(needsExtendedCamera);
 
             updateSidebar();
             updateLiveTimers();
@@ -513,7 +487,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const label = paused ? 'Credit paused' : (verifying ? 'Verifying' : 'Active');
             return { id, state, label, lot: vehicle.lot, time: formatDuration(seconds) };
         });
-        renderPatrolUnits(units, trackedVehicleId);
+        renderPatrolUnits(units, mapControls.trackedVehicleId);
 
         for (const [lot, data] of Object.entries(lotState.current_shift ?? {})) {
             const timer = document.getElementById(`timer-${lot}`);
@@ -636,169 +610,6 @@ document.addEventListener('DOMContentLoaded', function() {
         if (html !== '') gridBox.innerHTML = html;
 
     }
-
-    // ==========================================
-    // --- MAP OVERLAY CONTROLS CONTROLLER ---
-    // ==========================================
-    
-    const searchInput = document.getElementById('lot-search-input');
-    const searchDropdown = document.getElementById('lot-search-dropdown');
-    const searchBtn = document.getElementById('lot-search-btn');
-
-    if (searchInput && searchDropdown && searchBtn) {
-        // 1. Autocomplete Logic
-        searchInput.addEventListener('input', function(e) {
-            const query = e.target.value.toLowerCase().replace(/^lot\s+/i, '').trim();
-            searchDropdown.innerHTML = '';
-            
-            if (!query) {
-                searchDropdown.style.display = 'none';
-                return;
-            }
-
-            // Filter drawnPolygons, skipping static icons (food/warehouses)
-            const matches = Object.keys(drawnPolygons).filter(key => {
-                const poly = drawnPolygons[key];
-                if (poly && poly.isStaticIcon) return false;
-                
-                const rawName = key.toLowerCase();
-                const cleanName = rawName.replace(/^lot\s+/i, '').trim();
-                return cleanName.includes(query) || rawName.includes(query);
-            });
-
-            if (matches.length > 0) {
-                matches.forEach(match => {
-                    const cleanDisplay = match.replace(/^Lot\s+/i, '').replace('_', '/');
-                    const div = document.createElement('div');
-                    div.className = 'search-dropdown-item';
-                    div.textContent = `Lot ${cleanDisplay}`;
-                    
-                    div.onclick = function() {
-                        searchInput.value = match;
-                        searchDropdown.style.display = 'none';
-                        executeSearch(match);
-                    };
-                    searchDropdown.appendChild(div);
-                });
-                searchDropdown.style.display = 'flex';
-            } else {
-                searchDropdown.style.display = 'none';
-            }
-        });
-
-        // 2. Execute Search / Fly-to Function
-        function executeSearch(lotKey) {
-            let targetKey = lotKey;
-            if (!drawnPolygons[targetKey] && drawnPolygons[`Lot ${targetKey}`]) {
-                targetKey = `Lot ${targetKey}`;
-            }
-
-            const poly = drawnPolygons[targetKey];
-            if (poly) {
-                // Disable auto-snapping so the user can actually look at the searched lot
-                cameraLockMode = 'manual'; 
-                trackedVehicleId = null;
-                
-                map.flyToBounds(poly.getBounds(), { padding: [40, 40], animate: true, duration: 1.5 });
-                
-                searchInput.value = '';
-                searchInput.blur();
-            } else {
-                searchInput.style.backgroundColor = '#f8d7da';
-                setTimeout(() => searchInput.style.backgroundColor = '#ffffff', 300);
-            }
-        }
-
-        // 3. Search Triggers (The missing button & key listeners!)
-        searchInput.addEventListener('keypress', function(e) {
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                searchDropdown.style.display = 'none';
-                executeSearch(searchInput.value.trim());
-            }
-        });
-
-        searchBtn.addEventListener('click', function() {
-            searchDropdown.style.display = 'none';
-            executeSearch(searchInput.value.trim());
-        });
-
-        // Close dropdown if clicking anywhere else on the page
-        document.addEventListener('click', function(e) {
-            if (!e.target.closest('.search-container')) {
-                searchDropdown.style.display = 'none';
-            }
-        });
-    }
-
-    // ==========================================
-    // --- CAMERA & VEHICLE TRACKING BUTTONS ---
-    // ==========================================
-
-    // Focus control shared by the patrol unit buttons.
-    function focusVehicle(vId) {
-        if (trackedVehicleId === vId) {
-            // If already tracking this car, clicking it again turns tracking off
-            cameraLockMode = 'auto';
-            trackedVehicleId = null;
-            currentCameraState = 'unknown'; // Force immediate bounds recalculation
-            updateDashboard();
-        } else {
-            // Lock onto new vehicle
-            cameraLockMode = 'vehicle';
-            trackedVehicleId = vId;
-            const vData = latestVehicleData.find(v => v.vehicle_id === vId);
-            if (vData && vData.latitude && vData.longitude) {
-                // Fly to the car, but respect whatever zoom level the user is currently at
-                map.flyTo([vData.latitude, vData.longitude], map.getZoom(), { animate: true, duration: 1 });
-            }
-        }
-    }
-
-    // Auto-Campus Focus Button (Restores normal auto-zooming)
-    const camAutoBtn = document.getElementById('cam-auto-btn');
-    if (camAutoBtn) {
-        camAutoBtn.addEventListener('click', function() {
-            cameraLockMode = 'auto';
-            trackedVehicleId = null;
-            currentCameraState = 'unknown'; // Force immediate bounds recalculation
-            updateDashboard();
-        });
-    }
-
-    // Whole Lot View Button (Locks in Extended mode manually)
-    const camExtBtn = document.getElementById('cam-extended-btn');
-    if (camExtBtn) {
-        camExtBtn.addEventListener('click', function() {
-            cameraLockMode = 'manual';
-            trackedVehicleId = null;
-            map.flyToBounds(extendedBounds, { padding: [0, 0], animate: true, duration: 1.5 });
-        });
-    }
-    // Zoom In Button
-    const camZoomInBtn = document.getElementById('cam-zoom-in-btn');
-    if (camZoomInBtn) {
-        camZoomInBtn.addEventListener('click', function() {
-            if (cameraLockMode !== 'vehicle') {
-                cameraLockMode = 'manual'; // Stop auto-snapping only if not tracking
-                trackedVehicleId = null;
-            }
-            map.zoomIn();
-        });
-    }
-
-    // Zoom Out Button
-    const camZoomOutBtn = document.getElementById('cam-zoom-out-btn');
-    if (camZoomOutBtn) {
-        camZoomOutBtn.addEventListener('click', function() {
-            if (cameraLockMode !== 'vehicle') {
-                cameraLockMode = 'manual'; // Stop auto-snapping only if not tracking
-                trackedVehicleId = null;
-            }
-            map.zoomOut();
-        });
-    }
-
 });
 </script>
 
